@@ -306,6 +306,114 @@
       rtb.querySelector('button').addEventListener('click', function () { sset(UNLOCK, null); location.reload(); });
       rmain.parentNode.insertBefore(rtb, rmain);
     }
+    if (document.getElementById('skbook')) {        // Card SK (29.45): section 2, the quick check and the lesson blocks
+      var skb = document.getElementById('skbook'), skT = todayISO(), skU = unlocked(), skY = document.body.getAttribute('data-yk');
+      function skAll(s, el) { return Array.prototype.slice.call((el || skb).querySelectorAll(s)); }
+      skAll('[data-xopen]').forEach(function (x) {        // 29.35: an exit-ticket answer opens with its lesson's, a week on
+        var xo = x.getAttribute('data-xopen');
+        if (skU || (xo && xo <= skT)) return;
+        x.setAttribute('data-locked', '1');
+        skAll('[data-rev]', x).forEach(function (b) { b.hidden = true; b.removeAttribute('data-rev'); });
+        var l = x.querySelector('.skxl');
+        if (l) { l.hidden = false; l.textContent = xo ? 'The answer opens on ' + fmt(xo) + ', a week after the lesson.' : 'Your teacher opens this answer.'; }
+      });
+      function skWait() {
+        skAll('.skself').forEach(function (g) {
+          if (!g.hidden) return;
+          var w = (g.getAttribute('data-wait') || '').split(' ').filter(Boolean);
+          if (g.parentNode.querySelector('[data-locked]') || (w.length && w.every(function (id) { var e = document.getElementById(id); return e && !e.hidden; }))) g.hidden = false;
+        });
+      }
+      skAll('[data-rev]').forEach(function (b) {
+        var box = document.getElementById(b.getAttribute('data-rev')), label = b.textContent;
+        b.addEventListener('click', function () { box.hidden = !box.hidden; b.setAttribute('aria-expanded', box.hidden ? 'false' : 'true'); b.textContent = box.hidden ? label : 'Hide answer'; skWait(); });
+      });
+      skAll('[data-steps]').forEach(function (b) {
+        var id = b.getAttribute('data-steps'), n = +b.getAttribute('data-n'), art = document.getElementById(id), s = 0;
+        if (!art) return;
+        function draw() {
+          skAll('[data-step]', art).forEach(function (r) { r.hidden = +r.getAttribute('data-step') > s; });
+          b.textContent = s >= n ? 'Start again' : (b.hasAttribute('data-cstep') ? '' : 'What’s the next step? ') + 'Show step ' + (s + 1) + ' of ' + n;
+        }
+        b.addEventListener('click', function () { s = s >= n ? 0 : s + 1; draw(); });
+        draw();
+      });
+      skAll('[data-hint]').forEach(function (b) {
+        var box = document.getElementById(b.getAttribute('data-hint'));
+        b.addEventListener('click', function () { box.hidden = !box.hidden; b.setAttribute('aria-expanded', box.hidden ? 'false' : 'true'); b.textContent = box.hidden ? 'Show hint' : 'Hide hint'; });
+      });
+      skAll('.skmcq').forEach(function (c) {
+        var key = c.getAttribute('data-key'), os = skAll('.qro', c);
+        os.forEach(function (o) {
+          o.addEventListener('click', function () {
+            var p = o.getAttribute('data-opt');
+            os.forEach(function (x) { var l = x.getAttribute('data-opt'); x.className = 'qro' + (l === p ? (l === key ? ' right' : ' wrong') : ''); x.setAttribute('aria-pressed', l === p ? 'true' : 'false'); });
+            skAll('.fb', c).forEach(function (f) { f.hidden = f.getAttribute('data-for') !== p; });
+          });
+        });
+      });
+      var rows = skAll('.skq'), nx = skb.querySelector('.sknext'), per = nx ? +nx.getAttribute('data-per') : rows.length, at = 0;
+      function skProg() {
+        var done = rows.filter(function (r) { return r.hasAttribute('data-res'); }).length;
+        var t = document.getElementById('progtext'), f = document.getElementById('progfill');
+        if (t) t.textContent = done + ' of ' + rows.length + ' checked';
+        if (f) f.style.width = (rows.length ? Math.round(100 * done / rows.length) : 0) + '%';
+      }
+      function skMark(blk, v) {
+        var r = blk && blk.querySelector('.skres'); if (!r) return;
+        r.textContent = v === 'y' ? 'Got it' : 'Start here'; r.className = 'skres ' + (v === 'y' ? 'skok' : 'skgo');
+      }
+      skAll('.skself [data-sk]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          var g = b.parentNode.parentNode, v = b.getAttribute('data-sk'), q = g.parentNode;
+          skAll('[data-sk]', g).forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+          if (q.classList.contains('skq')) {
+            var blk = document.getElementById(q.getAttribute('data-b'));
+            q.setAttribute('data-res', v); skMark(blk, v); if (blk && v === 'n') blk.open = true; skProg(); return;
+          }
+          var t = document.getElementById(b.getAttribute('data-go') || '');
+          if (!t) return;
+          if (t.tagName === 'DETAILS') t.open = true;
+          if (!t.hasAttribute('tabindex')) t.setAttribute('tabindex', '-1');
+          t.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          try { t.focus({ preventScroll: true }); } catch (e) { t.focus(); }
+        });
+      });
+      skAll('.skanother').forEach(function (b) {
+        var box = b.parentNode, a = box.querySelector('.skc1'), z = box.querySelector('.skc2'), l = b.textContent;
+        b.addEventListener('click', function () { var two = z.hidden; z.hidden = !two; a.hidden = two; b.textContent = two ? 'Back to the first set' : l; b.setAttribute('aria-pressed', two ? 'true' : 'false'); });
+      });
+      function skShow() {
+        rows.forEach(function (r, i) { r.hidden = i < at || i >= at + per; });
+        var s = skb.querySelector('.skset');
+        if (s) s.textContent = 'Questions ' + (at + 1) + ' to ' + Math.min(at + per, rows.length) + ' of ' + rows.length;
+        if (nx) nx.textContent = at + per >= rows.length ? 'Back to the first ten' : 'Next ten';
+      }
+      if (nx) nx.addEventListener('click', function () { at = at + per >= rows.length ? 0 : at + per; skShow(); var c = document.getElementById('skck'); if (c) c.scrollIntoView(); });
+      // what the student said on the lesson pages (29.21): 'Not yet' first, else 'Nearly' -- those blocks marked Start here
+      var rated = Ratings.year(skY), notYet = [], nearly = [], said = document.getElementById('rvsaid'), blkOf = {};
+      skAll('.skb').forEach(function (blk) { var l = blk.getAttribute('data-lid'), w = worst(rated[l] || {}); blkOf[l] = blk; if (w === 'not') notYet.push(l); else if (w === 'nearly') nearly.push(l); });
+      var first = notYet.length ? notYet : nearly;
+      if (said && first.length) {
+        said.hidden = false; if (!notYet.length) said.className = 'rvsaid rvnear';
+        var ls = first.map(function (l) { return '<a href="#' + blkOf[l].id + '">' + esc(l) + '</a>'; });
+        said.innerHTML = 'You said ‘' + (notYet.length ? 'Not yet' : 'Nearly') + '’ on ' + (ls.length > 1 ? ls.slice(0, -1).join(', ') + ' and ' + ls[ls.length - 1] : ls[0]) +
+          ' — start there: ' + (ls.length === 1 ? 'its lesson is' : 'their lessons are') + ' marked below.';
+        first.forEach(function (l) { skMark(blkOf[l], 'n'); });
+      }
+    (function () {
+      var tj = document.getElementById('nytry'); if (!tj || !notYet.length) return;
+      var T; try { T = JSON.parse(tj.textContent); } catch (e) { return; }
+      var rows = notYet.filter(function (l) { return T[l]; }).map(function (l) {
+        return '<div class="nytry"><span class="nytl">Try these first for ' + esc(l) + ':</span>' + T[l].map(function (r) {
+          return '<a href="' + esc(r[0]) + '"><span class="nytag">' + esc(r[1]) + '</span> ' + esc(r[2]) + ' ' + esc(r[3]) + '</a>';
+        }).join('') + '</div>';
+      });
+      if (rows.length) said.insertAdjacentHTML('beforeend', rows.join(''));
+    })();
+      skShow(); skProg(); skWait();
+      return;
+    }
     var N = +document.body.getAttribute('data-n') || 10, yk = document.body.getAttribute('data-yk');
     var lids = (document.body.getAttribute('data-lids') || '').split(',');
     var list = document.getElementById('rvlist'), pool = Array.prototype.slice.call(list.querySelectorAll('.rvi'));
@@ -403,7 +511,7 @@
       });
     });
     Array.prototype.forEach.call(document.querySelectorAll('.rvmore'), function (b) {
-      b.addEventListener('click', function () { draw(); window.scrollTo(0, 0); });
+      b.addEventListener('click', function () { draw(); var bk = document.getElementById('rxbook'); if (bk) bk.scrollIntoView(); else window.scrollTo(0, 0); });
     });
     draw();
     return;
@@ -513,7 +621,26 @@
   'use strict';
   var SEL = '.lg .l, .lg .r, .lg .w, .al .alr, .ans, .tq > .q, .gq > .q, .pq > div:first-child, .xq > div, .opt';
   var cells = document.querySelectorAll(SEL);
-  if (!cells.length) return;
+  var runs = document.querySelectorAll('.rnr');   // Card SE (29.39)
+  if (!cells.length && !runs.length) return;
+  function blocks(r) {
+    var out = [], a = r.parentElement;
+    while (a && a !== document.documentElement) { if (getComputedStyle(a).display.indexOf('inline') !== 0) out.push(a); a = a.parentElement; }
+    return out;
+  }
+  function past(r) {               // Card SE: the run sticks out of the window or of any box it sits in
+    var q = r.getBoundingClientRect();
+    if (!q.width) return false;
+    if (q.right > document.documentElement.clientWidth + 1 || q.left < -1) return true;
+    var bs = blocks(r);
+    for (var i = 0; i < bs.length; i++) {
+      var b = bs[i], br = b.getBoundingClientRect(), cs = getComputedStyle(b);
+      if (!br.width) continue;
+      if (q.right > br.right - parseFloat(cs.borderRightWidth) - parseFloat(cs.paddingRight) + 1 ||
+          q.left < br.left + parseFloat(cs.borderLeftWidth) + parseFloat(cs.paddingLeft) - 1) return true;
+    }
+    return false;
+  }
   var ledgers = document.querySelectorAll('.steps.lg'), optsets = document.querySelectorAll('.opts');
   function over(c) { return c.clientWidth > 0 && c.scrollWidth > c.clientWidth + 1; }
   function unwrap(c) {
@@ -538,6 +665,7 @@
     var lw = document.querySelectorAll('.steps.lg .step.lwr');
     for (i = 0; i < lw.length; i++) lw[i].classList.remove('lwr');
     for (i = 0; i < optsets.length; i++) optsets[i].classList.remove('wjs');
+    for (i = 0; i < runs.length; i++) runs[i].classList.remove('rnwr');
     for (i = 0; i < ledgers.length; i++) if (any(ledgers[i], '.l, .r, .w')) ledgers[i].classList.add('lstk');
     if (ROWSTACK) {                 // Card MQ (7.44 (bb1)): a wrapping left side stacks the row, never wraps beside it
       for (i = 0; i < ledgers.length; i++) {
@@ -548,6 +676,9 @@
       }
     }
     for (i = 0; i < optsets.length; i++) if (!optsets[i].classList.contains('wide') && any(optsets[i], '.opt')) optsets[i].classList.add('wjs');
+    var wide = [];                  // Card SE (29.39): a word-form P( ) still past its box wraps at its spaces
+    for (i = 0; i < runs.length; i++) if (past(runs[i])) wide.push(runs[i]);
+    for (i = 0; i < wide.length; i++) wide[i].classList.add('rnwr');
     for (i = 0; i < cells.length; i++) {
       var c = cells[i];
       if (!over(c)) continue;
@@ -558,14 +689,16 @@
   }
   var queued = null;
   function soon() { if (!queued) queued = window.requestAnimationFrame(run); }
-  if (window.ResizeObserver) { var ro = new ResizeObserver(soon); for (var i = 0; i < cells.length; i++) ro.observe(cells[i]); }
+  if (window.ResizeObserver) { var ro = new ResizeObserver(soon); for (var i = 0; i < cells.length; i++) ro.observe(cells[i]);
+    for (i = 0; i < runs.length; i++) { var rb = blocks(runs[i])[0]; if (rb) ro.observe(rb); } }
   window.addEventListener('resize', soon);
   window.addEventListener('load', soon);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(soon);
   soon();
 })();
 
-// ---- Card RK: QUICK REVISE (the quiz bank on a topic's Revise page). Nothing is stored but a best score (try/catch).
+// ---- Card RK / Card QR (29.33): QUICK REVISE. Nothing is stored but a best score (try/catch). Card QR: no button
+// letters, a 2x2 grid (one per row when an option would not fit half the card), a pip per question, tick and cross badges.
 (function () {
   var box = document.getElementById('qr');
   if (!box) return;
@@ -574,19 +707,56 @@
   var N = Math.min(parseInt(box.getAttribute('data-n'), 10) || 10, all.length), KEY = 'wb-qr-' + box.getAttribute('data-tid');
   var q = function (s) { return box.querySelector(s); };
   var figEl = q('.qrfig'), stemEl = q('.qrstem'), optsEl = q('.qropts'), fbEl = q('.qrfb'), nextEl = q('.qrnext'), playEl = q('.qrplay'), endEl = q('.qrend');
+  var pipsEl = q('.qrplay .qrpips'), sumEl = q('.qrsum');
+  var calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var TICK = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 4.8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  var CROSS = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>';
+  var LENS = '<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M12.6 12.6l4.6 4.6M8.5 6v5M6 8.5h5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>';
   function shuffle(a) { for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
   function best(v) { try { if (v === undefined) return parseInt(window.localStorage.getItem(KEY), 10); window.localStorage.setItem(KEY, String(v)); } catch (e) {} return NaN; }
-  var deck = [], set = [], k = 0, score = 0;
+  var deck = [], set = [], k = 0, score = 0, res = [];
+  function pips(el) {
+    el.style.setProperty('--qrn', N); el.innerHTML = '';
+    for (var i = 0; i < N; i++) {
+      var li = document.createElement('li');
+      li.className = 'qrpip' + (i < res.length ? (res[i] ? ' ok' : ' no') : (i === k && el === pipsEl ? ' now' : ''));
+      el.appendChild(li);
+    }
+  }
+  // Card QR: the largest layout every option fits -- 2x2 centred at 24 px when each option is one line; else 2x2 at 19 px
+  // while each takes at most three lines in half the card; else one per row. Measured again when the card's width changes.
+  function lines(b) {
+    var r = b.querySelector('.qri').getClientRects(), tops = [], i, t;
+    for (i = 0; i < r.length; i++) { t = Math.round(r[i].top); if (tops.every(function (x) { return Math.abs(x - t) > 4; })) tops.push(t); }
+    return tops.length;
+  }
+  function fits(most) {
+    var bs = optsEl.querySelectorAll('.qro'), i, b;
+    for (i = 0; i < bs.length; i++) {
+      b = bs[i];
+      if (b.scrollWidth > b.clientWidth + 1 || b.firstChild.scrollWidth > b.firstChild.clientWidth + 1 || lines(b) > most) return false;
+    }
+    return true;
+  }
+  function fit() {
+    if (!optsEl.firstChild || optsEl.querySelector('.qrpc')) return;       // Card RX: panels keep their own grid
+    optsEl.className = 'qropts qrshort'; if (fits(1)) return;
+    optsEl.className = 'qropts'; if (fits(3)) return;
+    optsEl.className = 'qropts qr1';
+  }
+  var lastW = -1;                                                     // refit when the card's width changes (a turned
+  function refit() { var w = optsEl.clientWidth; if (w !== lastW) { lastW = w; fit(); } }   // phone, the lock opening)
+  if (window.ResizeObserver) new ResizeObserver(refit).observe(box); else window.addEventListener('resize', refit);
   function deal() {
     set = [];
     while (set.length < N) { if (!deck.length) deck = shuffle(all.map(function (_, i) { return i; })); var i = deck.pop(); if (set.indexOf(i) < 0) set.push(i); }
-    k = 0; score = 0; endEl.hidden = true; playEl.hidden = false; show();
+    k = 0; score = 0; res = []; endEl.hidden = true; playEl.hidden = false; show();
   }
   function show() {
     var it = all[set[k]], order = it.s ? it.s.slice() : shuffle(it.o.map(function (_, i) { return i; }));   // 14.49
     q('.qrnum').textContent = 'Question ' + (k + 1) + ' of ' + N;
     q('.qrscore').textContent = score + ' right';
-    q('.qrfill').style.width = (100 * k / N) + '%';
+    pips(pipsEl);
     stemEl.innerHTML = it.q; optsEl.innerHTML = ''; fbEl.hidden = true; nextEl.hidden = true;
     figEl.innerHTML = ''; figEl.hidden = !it.i;                         // Card RQ: the question's picture
     if (it.i) {
@@ -597,40 +767,92 @@
       if (it.wh) { im.width = it.wh[0]; im.height = it.wh[1]; }
       st.appendChild(im); figEl.appendChild(st);
     }
-    order.forEach(function (oi, n) {
+    if (it.p) {                                                         // Card RX: the panels are the options
+      optsEl.className = 'qropts qrpan' + (it.pc === 1 ? ' qr1' : '');
+      order.forEach(function (oi, pn) {                                   // Card SI: no letters; pictures are numbered as shown
+        var w = document.createElement('div'), b = document.createElement('button'), im = document.createElement('img'), z = document.createElement('button');
+        w.className = 'qrpc';
+        b.type = 'button'; b.className = 'qro qrpo'; b.setAttribute('data-i', oi);
+        im.src = it.p[oi]; im.alt = 'Picture ' + (pn + 1); im.decoding = 'async';
+        if (it.pw) { im.width = it.pw[0]; im.height = it.pw[1]; }
+        b.appendChild(im);
+        b.addEventListener('click', function () { pick(oi); });
+        z.type = 'button'; z.className = 'qrzoom'; z.setAttribute('aria-label', 'Enlarge picture ' + (pn + 1));
+        z.innerHTML = '<span>' + LENS + '</span>';
+        z.addEventListener('click', function (e) { e.stopPropagation(); zoom(it.p[oi], it.pw, 'Picture ' + (pn + 1), z); });
+        w.appendChild(b); w.appendChild(z); optsEl.appendChild(w);
+      });
+      return;
+    }
+    order.forEach(function (oi) {
       var b = document.createElement('button');
-      b.type = 'button'; b.className = 'opt' + (it.s ? ' qrlab' : ''); b.setAttribute('data-i', oi);
-      b.innerHTML = '<span class="ol">' + 'ABCD'.charAt(n) + '</span><span>' + it.o[oi] + '</span>';
+      b.type = 'button'; b.className = 'qro'; b.setAttribute('data-i', oi);
+      b.innerHTML = '<span class="qrot"><span class="qri">' + it.o[oi] + '</span></span>';
       b.addEventListener('click', function () { pick(oi); });
       optsEl.appendChild(b);
     });
+    lastW = optsEl.clientWidth; fit();
+  }
+  // Card RX: one panel, enlarged, in the site's lightbox look (29.38: .lbx, .stack, .lbxx); Escape or a tap closes it
+  function zoom(src, wh, alt, from) {
+    var ar = wh ? wh[0] / wh[1] : 1.1, bg = document.createElement('div'), st = document.createElement('div'), im = document.createElement('img');
+    bg.className = 'lbx'; bg.setAttribute('role', 'dialog'); bg.setAttribute('aria-modal', 'true'); bg.setAttribute('aria-label', alt + ', enlarged');
+    st.className = 'stack'; st.style.width = 'min(96vw, calc(86vh * ' + ar + '))';
+    im.src = src; im.alt = alt; im.style.width = '100%'; im.style.height = 'auto'; im.style.display = 'block';
+    st.appendChild(im);
+    var x = document.createElement('button'); x.type = 'button'; x.className = 'lbxx'; x.textContent = 'Close';
+    bg.appendChild(st); bg.appendChild(x);
+    function close() { document.removeEventListener('keydown', key, true); bg.remove(); try { from.focus({ preventScroll: true }); } catch (e) { from.focus(); } }
+    function key(e) { if (e.key === 'Escape') { e.preventDefault(); close(); } else if (e.key === 'Tab') { e.preventDefault(); x.focus(); } }
+    bg.addEventListener('click', close);
+    document.addEventListener('keydown', key, true);
+    document.body.appendChild(bg); x.focus();
   }
   function pick(oi) {
     var it = all[set[k]], nc = it.c || 1, ok = oi < nc;
     if (ok) score++;
-    Array.prototype.forEach.call(optsEl.querySelectorAll('.opt'), function (b) {
-      var i = parseInt(b.getAttribute('data-i'), 10);
+    res.push(ok);
+    Array.prototype.forEach.call(optsEl.querySelectorAll('.qro'), function (b) {
+      var i = parseInt(b.getAttribute('data-i'), 10), st = i < nc ? 'right' : (i === oi ? 'wrong' : 'dim');
       b.disabled = true; b.setAttribute('aria-pressed', i === oi ? 'true' : 'false');
-      b.className = 'opt' + (it.s ? ' qrlab' : '') + (i < nc ? ' right' : (i === oi ? ' wrong' : ' dim'));   // every correct option shows
+      b.className = 'qro ' + (it.p ? 'qrpo ' : '') + st;                   // every correct option shows
+      if (st !== 'dim') b.insertAdjacentHTML('beforeend', '<span class="qrmk">' + (st === 'right' ? TICK : CROSS) + '</span>'
+        + '<span class="qrsr">' + (st === 'right' ? ', correct' : ', not correct') + '</span>');
     });
-    fbEl.className = 'fb qrfb ' + (ok ? 'ok' : 'no');
-    var ans = nc > 1 ? 'Either <strong>' + it.o.slice(0, nc).join('</strong> or <strong>') + '</strong> is right.'
+    fbEl.className = 'qrfb ' + (ok ? 'ok' : 'no');
+    var ans = it.p ? (nc > 1 ? 'The pictures with a tick are right.' : 'The picture with the tick is the answer.')   // Card SI: no letters
+            : nc > 1 ? 'Either <strong>' + it.o.slice(0, nc).join('</strong> or <strong>') + '</strong> is right.'
                      : 'The answer is <strong>' + it.o[0] + '</strong>.';
-    fbEl.innerHTML = ok ? '<strong>Yes, well done!</strong>' + (it.r[oi] ? ' ' + it.r[oi] : '')
-                        : '<strong>Not quite.</strong> ' + it.r[oi] + '<span class="qrans">' + ans + '</span>';
+    fbEl.innerHTML = '<span class="qrfbi">' + (ok ? TICK : CROSS) + '</span>'
+      + (ok ? '<span class="qrfbh">Yes, well done!</span>' + (it.r[oi] ? '<span class="qrfbr">' + it.r[oi] + '</span>' : '')
+            : '<span class="qrfbh">Why this is wrong</span><span class="qrfbr">' + it.r[oi] + '</span><span class="qrans">' + ans + '</span>');
     fbEl.hidden = false;
     q('.qrscore').textContent = score + ' right';
-    q('.qrfill').style.width = (100 * (k + 1) / N) + '%';
-    nextEl.textContent = k + 1 < N ? 'Next' : 'See your score';
+    pips(pipsEl);
+    nextEl.textContent = k + 1 < N ? 'Next question' : 'See your score';
     nextEl.hidden = false; nextEl.focus({ preventScroll: true });
+    var r = nextEl.getBoundingClientRect();
+    if (r.bottom > (window.innerHeight || 0)) nextEl.scrollIntoView({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' });
   }
+  function top() { var r = playEl.getBoundingClientRect(); if (r.top < 0) box.scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' }); }
   nextEl.addEventListener('click', function () {
-    if (++k < N) { show(); return; }
+    var kb = document.activeElement === nextEl;
+    if (++k < N) {
+      show(); top();
+      if (kb) { var f = optsEl.querySelector('.qro'); if (f) f.focus({ preventScroll: true }); }
+      return;
+    }
     var b = best(); if (isNaN(b) || score > b) { best(score); b = score; }
     playEl.hidden = true; endEl.hidden = false;
+    pips(sumEl);
     q('.qrbig').textContent = 'You got ' + score + ' out of ' + N;
     q('.qrbest').textContent = isNaN(best()) ? '' : 'Your best on this topic: ' + b + ' out of ' + N;
+    if (kb) q('.qragain').focus({ preventScroll: true });
   });
-  q('.qragain').addEventListener('click', deal);
+  q('.qragain').addEventListener('click', function () {
+    var kb = document.activeElement === q('.qragain');
+    deal(); top();
+    if (kb) { var f = optsEl.querySelector('.qro'); if (f) f.focus({ preventScroll: true }); }
+  });
   deal();
 })();
