@@ -288,6 +288,21 @@ button.strongb[data-steps]{white-space:normal;max-width:100%;text-align:left}
 .rvh.off{color:#8C847A;font-weight:700}
 @media (max-width:640px){.rvl{margin-right:10px;padding:6px 10px}.hth{padding:10px 16px}.rtbtns{width:100%}}
 
+.eb{display:inline-block;font-weight:800;color:#6B4A07;background:#FBF1DC;border:1px solid #E6CF9C;border-radius:999px;padding:1px 8px;font-size:12px;line-height:1.45;letter-spacing:.02em;white-space:nowrap;vertical-align:middle}
+.lo .eb{flex:none;margin-top:1px}.know .eb{margin-left:6px}.pq>.eb{align-self:flex-start}.kickline .eb{font-size:13px}
+.eb .ee{font-size:16px;font-weight:900;line-height:1;letter-spacing:0;vertical-align:-1px}.eb.ebi{padding:1px 9px}.eb.ebi .ee{font-size:17px}
+.ekey{margin:12px 0 0;font-size:13px;line-height:1.45;color:#5E5750}.ekey .eb{margin-right:6px}
+.ekey.ewhole{font-size:14px;color:#6B4A07;background:#FFFBF2;border:1.5px dashed #E6CF9C;border-radius:10px;padding:8px 10px}
+
+/* Card TW (29.53): Revise's optional Extension block, and an Extra's block */
+.skext{margin:18px 0 6px;border:1.5px dashed #E6CF9C;border-radius:14px;background:#FFFBF2}
+.skext>summary{cursor:pointer;list-style:none;display:flex;align-items:center;flex-wrap:wrap;gap:8px;min-height:44px;padding:8px 14px;font-weight:700;color:#6B4A07}
+.skext>summary::-webkit-details-marker{display:none}
+.skextn{font-weight:600;font-size:13px;color:#5E5750}
+.skextin{padding:0 14px 12px}
+.sknote{margin:4px 0 10px;font-size:14px;color:#5E5750}.sknote .eb{margin-right:6px}
+.sktt .eb{margin-left:6px}
+
 /* Card QR (29.33; OLE 28 Nov 18:35): Quick Revise -- no button letters, the options a 2x2 grid in bigger type, a scoreboard
    of ten pips, and right and wrong each marked by a shape (tick, cross, solid or hollow pip) as well as its colour */
 .qr{margin:8px 0 26px;border:1.5px solid #E9DFCF;gap:14px;padding:22px 22px 24px}
@@ -566,3 +581,22 @@ math mtext.rnw{font-family:'Mulish',system-ui,sans-serif}
 .lbxx{position:fixed;top:12px;right:12px;border:0;border-radius:999px;background:#FFF;color:#2B2823;font-weight:800;font-size:14px;padding:10px 18px;min-height:44px}
 /* Card SE (29.39): a word-form P( ) cut into pieces at its spaces; it wraps only when it would not fit */
 .rnr{white-space:nowrap}.rnr.rnwr{white-space:normal}math.rnp:not(.rnpa){padding-left:0!important}math.rnp:not(.rnpz){padding-right:0!important}
+/* Card TC (29.52): a ledger row or answer grid still too wide lays out as a line of text; long maths cut at its signs */
+.steps.lg .step.tcfl{display:block;white-space:nowrap}.steps.lg .step.tcfl>.cue,.steps.lg .step.tcfl>.note,.steps.lg .step.tcfl>.w,.steps.lg .step.tcfl>.wide{display:block;white-space:normal}.steps.lg .step.tcfl>.l,.steps.lg .step.tcfl>.r{display:inline;white-space:normal;text-align:left}.steps.lg .step.tcfl>.e{display:inline;white-space:normal}.steps.lg .step.tcfl>.e::before{content:"\200B"}.al.tcfl{display:block;white-space:nowrap}.al.tcfl>.alw{display:block;white-space:normal}.al.tcfl>.all{display:inline;white-space:normal;text-align:left}.al.tcfl>.all::before{content:"";display:block}.al.tcfl>.ale{display:inline;white-space:normal}.al.tcfl>.ale::before{content:"\200B"}.al.tcfl>.alr{display:inline;white-space:normal}.tcr{white-space:normal}.tcr.mp{white-space:normal}math.tcp:not(.tcpa){padding-left:0!important}math.tcp:not(.tcpz){padding-right:0!important}
+/* Card UC (29.56): cycle colours in the section nav, from the deck ribbon (deck_style.json cycle_groups) */
+body.rgb .rgbar a,body.rgb .rgcy{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.rgcy{display:contents}.rgcl{display:none}
+.rgcy a{border-radius:0}.rgcy a:first-of-type{border-radius:6px 0 0 6px}.rgcy a:last-of-type{border-radius:0 6px 6px 0}.rgcy a:first-of-type:last-of-type{border-radius:6px}
+.rgbar .rgcy.c1 a{background:#FBEDEC;box-shadow:inset 0 3px 0 #5B1A24}.rgbar a.c1 b{color:#5B1A24}.rgbar .rgcy.c1 a.on{background:#5B1A24;color:#FFFFFF}.rgbar .rgcy.c1 a.on b{color:#FFFFFF}
+.rgbar .rgcy.c2 a{background:#EAF5F7;box-shadow:inset 0 3px 0 #2E7C8A}.rgbar a.c2 b{color:#0F5460}.rgbar .rgcy.c2 a.on{background:#2E7C8A;color:#FFFFFF}.rgbar .rgcy.c2 a.on b{color:#FFFFFF}
+@media (min-width:1000px){
+ .rgbar.rgside .rgcy{display:flex;flex-direction:column;gap:2px;margin:6px 0;padding:4px 4px 4px 0;border-radius:8px;border-left:4px solid transparent}
+ .rgbar.rgside .rgcl{display:block;font-size:10.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;padding:2px 8px 2px 10px}
+ .rgbar.rgside .rgcy a,.rgbar.rgside .rgcy a:first-of-type,.rgbar.rgside .rgcy a:last-of-type{background:transparent;box-shadow:none;border-radius:6px;margin-left:4px}
+ .rgbar.rgside .rgcy.c1{background:#FBEDEC;border-left-color:#5B1A24} .rgbar.rgside .rgcy.c1 .rgcl{color:#5B1A24} .rgbar.rgside .rgcy.c1 a.on{background:#5B1A24} .rgbar.rgside .rgcy.c1 a.on .nm,.rgbar.rgside .rgcy.c1 a.on .bd,.rgbar.rgside .rgcy.c1 a.on b{color:#FFFFFF}
+ .rgbar.rgside .rgcy.c2{background:#EAF5F7;border-left-color:#2E7C8A} .rgbar.rgside .rgcy.c2 .rgcl{color:#0F5460} .rgbar.rgside .rgcy.c2 a.on{background:#2E7C8A} .rgbar.rgside .rgcy.c2 a.on .nm,.rgbar.rgside .rgcy.c2 a.on .bd,.rgbar.rgside .rgcy.c2 a.on b{color:#FFFFFF}
+}
+#learn1,#check1,#practise1{position:relative}#learn1::before,#check1::before,#practise1::before{content:'';position:absolute;left:-14px;top:56px;bottom:0;width:3px;border-radius:3px;background:#5B1A24;opacity:.6;-webkit-print-color-adjust:exact;print-color-adjust:exact}#learn1 .sh .no,#check1 .sh .no,#practise1 .sh .no{color:#5B1A24}
+#learn2,#check2,#practise2{position:relative}#learn2::before,#check2::before,#practise2::before{content:'';position:absolute;left:-14px;top:56px;bottom:0;width:3px;border-radius:3px;background:#2E7C8A;opacity:.6;-webkit-print-color-adjust:exact;print-color-adjust:exact}#learn2 .sh .no,#check2 .sh .no,#practise2 .sh .no{color:#0F5460}
+@media (max-width:640px){#learn1::before,#check1::before,#practise1::before,#learn2::before,#check2::before,#practise2::before{left:-10px}}
+@media print{body.rgb .rgbar{display:none}body.rgb{padding:0}}

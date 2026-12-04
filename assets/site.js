@@ -164,7 +164,7 @@
   // ================= NO-DEVICE SHEET (Card RP, 29.43): the lesson's own lock =================
   if (kind === 'sheet') {
     var shd = document.body.getAttribute('data-date'), shm = document.getElementById('sheet'), shl = document.getElementById('lockscreen');
-    if (document.body.getAttribute('data-extra') !== '1' && (!shd || shd > todayISO()) && !unlocked()) {
+    if (shm && shl && document.body.getAttribute('data-extra') !== '1' && (!shd || shd > todayISO()) && !unlocked()) {
       shm.hidden = true; shl.hidden = false;
       lockScreen(shl, 'sheet', shd ? 'It opens on ' + esc(document.body.getAttribute('data-opens')) + ', the day you\'re taught the lesson.' : 'Its lesson hasn\'t got a date yet.');
     }
@@ -592,8 +592,8 @@
           h += '<div class="lsn">' + t.lessons.map(function (l, i) {
             var s = states[i], open = s !== 'future' || un;
             if (s === 'extra') return '<a class="lrow" href="' + esc(l[0]) + '.html"><span class="i"><span translate="no" class="notranslate">' + esc(l[0]) + '</span>' + '</span><span class="t">' + esc(l[1]) + '</span><span class="w">' + (l[5] ? '' : 'Extra') + '</span>' +
-              '<span class="chip c-extra">' + esc(l[5] || 'Extra — not taught in class') + '</span></a>';
-            if (open) return '<a class="lrow" href="' + esc(l[0]) + '.html"><span class="i"><span translate="no" class="notranslate">' + esc(l[0]) + '</span>' + rpip(l[0]) + '</span><span class="t">' + esc(l[1]) + '</span><span class="w">' + fmt(l[2]) + '</span>' +
+              '<span class="chip ' + ((l[5] || '').indexOf('Core') === 0 ? 'c-open' : 'c-extra') + '">' + esc(l[5] || 'Extra — not taught in class') + '</span></a>';
+            if (open) return '<a class="lrow" href="' + esc(l[0]) + '.html"><span class="i"><span translate="no" class="notranslate">' + esc(l[0]) + '</span>' + rpip(l[0]) + '</span><span class="t">' + esc(l[1]) + '</span><span class="w">' + fmt(l[2]) + (l[6] ? ' \u00B7 ' + esc(l[6]) : '') + '</span>' +
               '<span class="chip ' + (l[3] ? 'c-soon' : (s === 'today' ? 'c-today' : (s === 'done' ? 'c-done' : 'c-open'))) + '">' + (l[3] ? 'Coming soon' : (s === 'today' ? 'Today' : (s === 'done' ? 'Done' : 'Open'))) + '</span></a>';
             return '<button class="lrow shut" type="button" data-lock="' + esc(l[0]) + '"><span class="i"><span translate="no" class="notranslate">' + esc(l[0]) + '</span>' + '</span><span class="t">' + esc(l[1]) + '</span><span class="w">' + fmt(l[2]) + '</span>' +
               '<span class="c-lock">' + LOCK_SVG + 'Locked</span></button>';
@@ -622,7 +622,7 @@
   var SEL = '.lg .l, .lg .r, .lg .w, .al .alr, .ans, .tq > .q, .gq > .q, .pq > div:first-child, .xq > div, .opt';
   var cells = document.querySelectorAll(SEL);
   var runs = document.querySelectorAll('.rnr');   // Card SE (29.39)
-  if (!cells.length && !runs.length) return;
+  if (!cells.length && !runs.length && !document.querySelector('math')) return;
   function blocks(r) {
     var out = [], a = r.parentElement;
     while (a && a !== document.documentElement) { if (getComputedStyle(a).display.indexOf('inline') !== 0) out.push(a); a = a.parentElement; }
@@ -656,11 +656,169 @@
     return b.top >= a.bottom - 2;
   }
   function any(root, sel) { var a = root.querySelectorAll(sel); for (var i = 0; i < a.length; i++) if (over(a[i])) return true; return false; }
+
+  // Card TC (29.52, D337): grow a row, then break the maths, before anything scrolls
+  var TCREL = '=≈≠<>≤≥⇒⇔→≡∴', TCPM = '+−±∓', TCMD = '×÷·', TCCLOSE = ')]}|!%′″', ZW = '\u200B';
+  var tcDone = [], tcBox = null;
+  function tcMo(e) { return e && e.localName === 'mo' ? e.textContent.trim() : null; }
+  function tcRect(m) {              // m with the punctuation a `.mp` binds to it (KS S4): the bound unit is what must fit
+    var h = m.parentElement;
+    if (!h || !h.classList.contains('mp')) return m.getBoundingClientRect();
+    var ms = h.querySelectorAll('math'), r = document.createRange();
+    r.setStartBefore(m === ms[0] ? h.firstChild : m);
+    r.setEndAfter(m === ms[ms.length - 1] ? h.lastChild : m);
+    return r.getBoundingClientRect();
+  }
+  function tcPast(m) {              // m sticks out of the window or out of the content of any block box it sits in
+    var q = tcRect(m);
+    if (!q.width) return false;
+    if (q.right > document.documentElement.clientWidth + 1 || q.left < -1) return true;
+    for (var a = m.parentElement; a && a !== document.documentElement; a = a.parentElement) {
+      var c = tcBox.get(a);
+      if (c === undefined) {
+        var cs = getComputedStyle(a);
+        if (cs.display.indexOf('inline') === 0 || cs.display === 'contents') c = null;
+        else {
+          var br = a.getBoundingClientRect();
+          var pad = a.classList.contains('opt') ? 0 : 1;   // an option button's padding is its own slack (Card LI's over())
+          c = br.width ? [br.left + parseFloat(cs.borderLeftWidth) + pad * parseFloat(cs.paddingLeft),
+                          br.right - parseFloat(cs.borderRightWidth) - pad * parseFloat(cs.paddingRight)] : null;
+        }
+        tcBox.set(a, c);
+      }
+      if (c && (q.right > c[1] + 1 || q.left < c[0] - 1)) return true;
+    }
+    return false;
+  }
+  function tcKids(m) {
+    var k = m.children;
+    return (k.length === 1 && k[0].localName === 'mrow') ? tcKids(k[0]) : Array.prototype.slice.call(k);
+  }
+  function tcCuts(kids, lv) {       // where a piece may start: before a depth-0 sign (lv 1-3), after a list's comma (lv 4),
+                                    // between two bracketed factors (lv 5)
+    var cuts = [], st = [], bars = 0;
+    for (var i = 0; i < kids.length; i++) {
+      var t = tcMo(kids[i]);
+      if (t === null) continue;
+      if (t === '(' || t === '[' || t === '{') {
+        if (lv === 5 && !st.length && i && (tcMo(kids[i - 1]) === ')' || kids[i - 1].localName === 'msup')) cuts.push(i);
+        st.push(t); continue;
+      }
+      if (t === ')' || t === ']' || t === '}') { st.pop(); continue; }
+      if (t === '|') { bars ^= 1; continue; }
+      if (bars) continue;
+      if (lv === 4) {
+        if (t === ',' && st.length <= 1) {
+          var n = i + 1;
+          while (n < kids.length && kids[n].localName === 'mspace') n++;
+          if (n < kids.length) cuts.push(n);
+        }
+        continue;
+      }
+      if (st.length || !i) continue;
+      var p = tcMo(kids[i - 1]), bin = p === null || TCCLOSE.indexOf(p) >= 0;
+      if ((lv === 1 && TCREL.indexOf(t) >= 0) || (lv === 2 && bin && TCPM.indexOf(t) >= 0) ||
+          (lv === 3 && bin && TCMD.indexOf(t) >= 0)) cuts.push(i);
+    }
+    return cuts;
+  }
+  function tcPieces(m, lv) {        // m cut at level lv, as new <math> pieces; null if it has no such place
+    if (!t1(m)) return null;
+    var kids = tcKids(m), cuts = tcCuts(kids, lv), out = [], s = 0;
+    if (!cuts.length) return null;
+    cuts.push(kids.length);
+    for (var j = 0; j < cuts.length; j++) {
+      var p = m.cloneNode(false), i;
+      p.removeAttribute('id');
+      for (i = s; i < cuts[j]; i++) p.appendChild(kids[i].cloneNode(true));
+      var f = p.firstElementChild, l = p.lastElementChild;
+      if (j && tcMo(f) !== null && !f.hasAttribute('form')) f.setAttribute('form', 'infix');
+      if (j < cuts.length - 1 && tcMo(l) === ',' && !l.hasAttribute('form')) l.setAttribute('form', 'infix');
+      p.classList.remove('tcpa'); p.classList.remove('tcpz'); p.classList.add('tcp');
+      out.push(p); s = cuts[j];
+    }
+    return out;
+  }
+  function t1(m) { return m.getAttribute('display') !== 'block'; }
+  function tcEnds(ps) {             // the outer ends of a cut line keep their context's padding
+    for (var i = 0; i < ps.length; i++) {
+      if (!ps[i].previousElementSibling || ps[i].previousElementSibling.localName !== 'math') ps[i].classList.add('tcpa');
+      if (!ps[i].nextElementSibling || ps[i].nextElementSibling.localName !== 'math') ps[i].classList.add('tcpz');
+    }
+  }
+  function tcPut(m, ps) {           // ps in m's place, joined by zero-width spaces
+    var par = m.parentNode;
+    for (var i = 0; i < ps.length; i++) {
+      if (i) par.insertBefore(document.createTextNode(ZW), m);
+      par.insertBefore(ps[i], m);
+    }
+    par.removeChild(m);
+  }
+  function tcCut(m, lv) {           // a top-level <math>: its run (span.tcr, or the cut copy of its .mp) replaces it
+    var ps = tcPieces(m, lv);
+    if (!ps) return null;
+    var host = m.parentElement, unit = m, run;
+    if (host && host.classList.contains('mp') && !host.classList.contains('tcr')) {
+      unit = host; run = host.cloneNode(true); run.classList.add('tcr');
+      var mm = run.querySelector('math'); tcPut(mm, ps);
+    } else {
+      run = document.createElement('span'); run.className = 'tcr';
+      run.appendChild(m.cloneNode(true)); tcPut(run.firstChild, ps);
+    }
+    unit.parentNode.replaceChild(run, unit);
+    tcDone.push([run, unit]);
+    return run;
+  }
+  function tcUndo() {
+    for (var i = tcDone.length - 1; i >= 0; i--) { var d = tcDone[i]; if (d[0].parentNode) d[0].parentNode.replaceChild(d[1], d[0]); }
+    tcDone = [];
+    var a = document.querySelectorAll('.tcfl');
+    for (i = 0; i < a.length; i++) a[i].classList.remove('tcfl');
+  }
+  function tcFit() {
+    var i, j, lv;
+    tcBox = new Map();
+    var rows = document.querySelectorAll('.steps.lg .step'), grids = document.querySelectorAll('.al'), grow = [];
+    for (i = 0; i < rows.length; i++) if (any(rows[i], '.l, .r')) grow.push(rows[i]);
+    for (i = 0; i < grids.length; i++) if (any(grids[i], '.all, .alr')) grow.push(grids[i]);
+    for (i = 0; i < grow.length; i++) grow[i].classList.add('tcfl');
+    tcBox = new Map();
+    var ms = document.querySelectorAll('math'), todo = [];
+    for (i = 0; i < ms.length; i++) {
+      var m = ms[i];
+      if (m.parentElement.closest('math, .rnr, .e, .ale') || !t1(m)) continue;
+      if (tcPast(m)) todo.push(m);
+    }
+    for (i = 0; i < todo.length; i++) {          // each level cuts only the pieces the level before left too wide
+      var cur = [todo[i]], top = true;
+      for (lv = 1; lv <= 5 && cur.length; lv++) {
+        var next = [];
+        for (j = 0; j < cur.length; j++) {
+          var p = cur[j], ps;
+          if (top) {
+            var run = tcCut(p, lv);
+            if (!run) { next.push(p); continue; }
+            ps = Array.prototype.slice.call(run.querySelectorAll('math.tcp'));
+          } else {
+            ps = tcPieces(p, lv);
+            if (!ps) { next.push(p); continue; }
+            tcPut(p, ps);
+          }
+          tcEnds(ps);
+          tcBox = new Map();
+          for (var k = 0; k < ps.length; k++) if (tcPast(ps[k])) next.push(ps[k]);
+          top = false;
+        }
+        cur = next;
+      }
+    }
+  }
   function run() {
     queued = null;
     var i;
     // start from the authored layout, then: 1. break (stack a ledger, one option per row), 2. scroll what still overflows
     for (i = 0; i < cells.length; i++) unwrap(cells[i]);
+    tcUndo();
     for (i = 0; i < ledgers.length; i++) ledgers[i].classList.remove('lstk');
     var lw = document.querySelectorAll('.steps.lg .step.lwr');
     for (i = 0; i < lw.length; i++) lw[i].classList.remove('lwr');
@@ -679,6 +837,7 @@
     var wide = [];                  // Card SE (29.39): a word-form P( ) still past its box wraps at its spaces
     for (i = 0; i < runs.length; i++) if (past(runs[i])) wide.push(runs[i]);
     for (i = 0; i < wide.length; i++) wide[i].classList.add('rnwr');
+    tcFit();
     for (i = 0; i < cells.length; i++) {
       var c = cells[i];
       if (!over(c)) continue;
@@ -692,6 +851,7 @@
   if (window.ResizeObserver) { var ro = new ResizeObserver(soon); for (var i = 0; i < cells.length; i++) ro.observe(cells[i]);
     for (i = 0; i < runs.length; i++) { var rb = blocks(runs[i])[0]; if (rb) ro.observe(rb); } }
   window.addEventListener('resize', soon);
+  document.addEventListener('toggle', soon, true);   // Card TC: a <details> opened
   window.addEventListener('load', soon);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(soon);
   soon();
