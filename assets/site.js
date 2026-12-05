@@ -27,6 +27,11 @@
   })();
   var RATING_ORDER = { not: 0, nearly: 1, can: 2 }, RATING_WORD = { not: 'Not yet', nearly: 'Nearly', can: 'I can do this' };
   function worst(r) { var w = null; for (var k in r) if (r.hasOwnProperty(k) && RATING_ORDER.hasOwnProperty(r[k]) && (w === null || RATING_ORDER[r[k]] < RATING_ORDER[w])) w = r[k]; return w; }
+  // Card UJ (29.59): a rating on an Extension LO never counts towards a lesson's worst rating; it has its own, worstExt
+  function xkeys(s) { var o = {}; (s || '').split('|').forEach(function (k) { if (k) o[k] = 1; }); return o; }
+  function worstIn(r, x, want) { var c = {}; for (var k in r) if (r.hasOwnProperty(k) && !!(x && x[k]) === want) c[k] = r[k]; return worst(c); }
+  function worstCore(r, x) { return worstIn(r, x, false); }
+  function worstExt(r, x) { return worstIn(r, x, true); }
   function pad(n) { return (n < 10 ? '0' : '') + n; }
   function todayISO() { var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
   var DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -392,7 +397,14 @@
       if (nx) nx.addEventListener('click', function () { at = at + per >= rows.length ? 0 : at + per; skShow(); var c = document.getElementById('skck'); if (c) c.scrollIntoView(); });
       // what the student said on the lesson pages (29.21): 'Not yet' first, else 'Nearly' -- those blocks marked Start here
       var rated = Ratings.year(skY), notYet = [], nearly = [], said = document.getElementById('rvsaid'), blkOf = {};
-      skAll('.skb').forEach(function (blk) { var l = blk.getAttribute('data-lid'), w = worst(rated[l] || {}); blkOf[l] = blk; if (w === 'not') notYet.push(l); else if (w === 'nearly') nearly.push(l); });
+      skAll('.skb').forEach(function (blk) { var l = blk.getAttribute('data-lid'), xk = xkeys(blk.getAttribute('data-ext')), w = worstCore(rated[l] || {}, xk); blkOf[l] = blk;
+        var wx = worstExt(rated[l] || {}, xk);                      // Card UJ (29.59): an Extension rating marks and opens the optional block
+        if (wx === 'not' || wx === 'nearly') {
+          var xb = blk.querySelector('.skext') || blk.querySelector('.skin'), xl = document.createElement('p');
+          xl.className = 'rvxsaid'; xl.innerHTML = 'You said \u2018' + RATING_WORD[wx] + '\u2019 on the extension in ' + esc(l);
+          if (xb) { xb.insertBefore(xl, xb.querySelector('.skextin') || xb.firstChild); if (xb.tagName === 'DETAILS') xb.open = true; }
+          blk.open = true;
+        } if (w === 'not') notYet.push(l); else if (w === 'nearly') nearly.push(l); });
       var first = notYet.length ? notYet : nearly;
       if (said && first.length) {
         said.hidden = false; if (!notYet.length) said.className = 'rvsaid rvnear';
@@ -420,7 +432,8 @@
     var shown = [], seen = {}, rst = { open: {}, pick: {} };
     // what the student said: 'Not yet' first, else 'Nearly' (worst rating per lesson, from the storage module)
     var rated = Ratings.year(yk), notYet = [], nearly = [];
-    lids.forEach(function (l) { var w = worst(rated[l] || {}); if (w === 'not') notYet.push(l); else if (w === 'nearly') nearly.push(l); });
+    var xm = {}; (document.body.getAttribute('data-xk') || '').split(';').forEach(function (e) { var q = e.split('='); if (q[1]) xm[q[0]] = xkeys(q[1]); });   // Card UJ (29.59)
+    lids.forEach(function (l) { var w = worstCore(rated[l] || {}, xm[l]); if (w === 'not') notYet.push(l); else if (w === 'nearly') nearly.push(l); });
     var have = {}; pool.forEach(function (it) { have[it.getAttribute('data-lid')] = 1; });
     notYet = notYet.filter(function (l) { return have[l]; }); nearly = nearly.filter(function (l) { return have[l]; });
     var first = notYet.length ? notYet : nearly, said = document.getElementById('rvsaid');
@@ -526,10 +539,10 @@
   if (kind === 'home') {
     var yds = JSON.parse(document.getElementById('homedata').textContent), T = todayISO();
     document.getElementById('tiles').innerHTML = yds.map(function (y) {
-      var ls = lessonsOf(y), td = ls.filter(function (l) { return l.date === T; })[0];
+      var ls = lessonsOf(y), tds = ls.filter(function (l) { return l.date === T; }), td = tds[0];   // Card UJ (29.57): every lesson dated today
       var past = byDate(ls.filter(function (l) { return l.date && l.date < T; })), last = td || past[past.length - 1];
       return '<a class="tile" href="' + y.key + '/index.html"><span class="big notranslate" translate="no">' + esc(y.short) + '</span><span class="nm">' + esc(y.name) + '</span>' +
-        '<span class="foot"><span class="tk">' + (td ? 'TODAY' : 'LATEST') + '</span><span class="tl">' + (last ? esc(last.id + '  ' + last.title) : 'No lessons yet') + '</span></span></a>';
+        '<span class="foot"><span class="tk">' + (td ? 'TODAY' : 'LATEST') + '</span><span class="tl">' + (tds.length > 1 ? tds.map(function (l) { return esc(l.id + '  ' + l.title); }).join('<br>') : (last ? esc(last.id + '  ' + last.title) : 'No lessons yet')) + '</span></span></a>';
     }).join('');
     return;
   }
@@ -540,17 +553,18 @@
     var expanded = {};
     function render() {
       var T = todayISO(), un = unlocked(), ls = lessonsOf(Y);
-      var td = ls.filter(function (l) { return l.date === T; })[0], past = byDate(ls.filter(function (l) { return l.date && l.date < T; }));
+      var tds = ls.filter(function (l) { return l.date === T; }), td = tds[0], past = byDate(ls.filter(function (l) { return l.date && l.date < T; }));
       var feature = td || past[past.length - 1] || null;
+      var feats = tds.length ? tds : (feature ? [feature] : []);       // Card UJ (29.57): one red box for each lesson dated today
       var recent = past.slice(-4).reverse();
       var curTopic = feature ? feature.tn : (Y.topics[0] ? Y.topics[0].n : null);
       var h = '<div style="padding-top:28px"><a class="back" href="../index.html">\u2190 Change year</a></div>';
       h += '<section class="yhead"><div><div class="yk">' + esc(Y.name) + ' \u00B7 Maths</div><h1>' + esc(Y.short) + ' lessons</h1></div>' +
         '<div class="yside">' + LOGO_IMG + (un ? '<div class="pill"><span>Teacher view \u00B7 every lesson open</span><button class="lockbtn" type="button" id="relock">Lock again</button></div>'
             : '<button class="unl" type="button" id="openpin">' + LOCK_SVG + ' Teacher unlock</button>') + '</div></section>';
-      h += '<div class="feat">';
-      if (feature) h += '<a class="today" href="' + esc(feature.id) + '.html"><span class="tk">' + (td ? 'TODAY\u2019S LESSON' : 'LATEST LESSON') + '</span>' +
-        '<span class="tid">' + esc(feature.id) + ' \u00B7 ' + esc(feature.topic) + '</span><span class="tt">' + esc(feature.title) + '</span><span class="go">Open lesson \u2192</span></a>';
+      h += '<div class="feat' + (feats.length > 1 ? ' feat2' : '') + '">';
+      if (feats.length) feats.forEach(function (f) { h += '<a class="today" href="' + esc(f.id) + '.html"><span class="tk">' + (td ? 'TODAY\u2019S LESSON' : 'LATEST LESSON') + '</span>' +
+        '<span class="tid">' + esc(f.id) + ' \u00B7 ' + esc(f.topic) + '</span><span class="tt">' + esc(f.title) + '</span><span class="go">Open lesson \u2192</span></a>'; });
       else h += '<div class="today"><span class="tk">FIRST LESSON</span><span class="tt">Not taught yet</span></div>';
       h += '<div class="catch"><span class="ck">CATCH UP</span>' + (recent.length ? recent.map(function (r) {
         return '<a class="crow" href="' + esc(r.id) + '.html"><span class="i"><span translate="no" class="notranslate">' + esc(r.id) + '</span>' + '</span><span class="t">' + esc(r.title) + '</span><span class="w">' + fmt(r.date) + '</span></a>';
@@ -579,7 +593,7 @@
         var ex = expanded[ti] !== undefined ? expanded[ti] : (t.n === curTopic);
         var allX = !core.length;                       // Card NS Part 0: a topic of Extras only (12B's other chapters)
         var sub = t.lessons.length + (t.lessons.length === 1 ? ' lesson' : ' lessons') + ' \u00B7 ' + (allX ? 'Extra' : (allD ? 'done' : (allF ? 'starts ' + fmt(firstD) : 'in progress')));
-        var nNot = t.lessons.filter(function (l) { return worst(rated[l[0]] || {}) === 'not'; }).length;   // Card MK
+        var nNot = t.lessons.filter(function (l) { return worstCore(rated[l[0]] || {}, xkeys(l[7])) === 'not'; }).length;   // Card MK
         if (nNot) sub += ' \u00B7 <span class="rtsum">' + nNot + ' Not yet</span>';
         var badge = allX ? 'b-done' : (allF && !un ? 'b-future' : (allD ? 'b-done' : 'b-now'));
         h += '<div class="tp"><div class="tph"><button class="tprow" type="button" data-t="' + ti + '" aria-expanded="' + ex + '"><span translate="no" class="notranslate badge ' + badge + '">' + badgeN(t.n) + '</span>' +
@@ -587,13 +601,13 @@
           '<span class="pips">' + core.map(function (s) { return '<span class="pip ' + (s === 'done' ? 'done' : (s === 'today' ? 'now' : '')) + '"></span>'; }).join('') + '</span>' +
           '<span class="chev">' + (ex ? '\u2212' : '+') + '</span></button>' +
           (t.rv && rvOpen(t.rvd) ? '<a class="rvl" href="' + esc(t.rv) + '" aria-label="Revise topic ' + esc(t.n) + '">Revise</a>' : '') + '</div>';
-        function rpip(lid) { var w = worst(rated[lid] || {}); return w ? '<span class="rtpip rt-' + w + '" role="img" aria-label="You said: ' + RATING_WORD[w] + '" title="You said: ' + RATING_WORD[w] + '"></span>' : ''; }
+        function rpip(lid, xs) { var w = worstCore(rated[lid] || {}, xkeys(xs)); return w ? '<span class="rtpip rt-' + w + '" role="img" aria-label="You said: ' + RATING_WORD[w] + '" title="You said: ' + RATING_WORD[w] + '"></span>' : ''; }
         if (ex) {
           h += '<div class="lsn">' + t.lessons.map(function (l, i) {
             var s = states[i], open = s !== 'future' || un;
             if (s === 'extra') return '<a class="lrow" href="' + esc(l[0]) + '.html"><span class="i"><span translate="no" class="notranslate">' + esc(l[0]) + '</span>' + '</span><span class="t">' + esc(l[1]) + '</span><span class="w">' + (l[5] ? '' : 'Extra') + '</span>' +
-              '<span class="chip ' + ((l[5] || '').indexOf('Core') === 0 ? 'c-open' : 'c-extra') + '">' + esc(l[5] || 'Extra — not taught in class') + '</span></a>';
-            if (open) return '<a class="lrow" href="' + esc(l[0]) + '.html"><span class="i"><span translate="no" class="notranslate">' + esc(l[0]) + '</span>' + rpip(l[0]) + '</span><span class="t">' + esc(l[1]) + '</span><span class="w">' + fmt(l[2]) + (l[6] ? ' \u00B7 ' + esc(l[6]) : '') + '</span>' +
+              '<span class="chip ' + ((l[5] || '').indexOf('Core') === 0 ? 'c-open' : 'c-extra') + '">' + esc(l[5] || 'Extra — not assessed') + '</span></a>';
+            if (open) return '<a class="lrow" href="' + esc(l[0]) + '.html"><span class="i"><span translate="no" class="notranslate">' + esc(l[0]) + '</span>' + rpip(l[0], l[7]) + '</span><span class="t">' + esc(l[1]) + '</span><span class="w">' + fmt(l[2]) + (l[6] ? ' \u00B7 ' + esc(l[6]) : '') + '</span>' +
               '<span class="chip ' + (l[3] ? 'c-soon' : (s === 'today' ? 'c-today' : (s === 'done' ? 'c-done' : 'c-open'))) + '">' + (l[3] ? 'Coming soon' : (s === 'today' ? 'Today' : (s === 'done' ? 'Done' : 'Open'))) + '</span></a>';
             return '<button class="lrow shut" type="button" data-lock="' + esc(l[0]) + '"><span class="i"><span translate="no" class="notranslate">' + esc(l[0]) + '</span>' + '</span><span class="t">' + esc(l[1]) + '</span><span class="w">' + fmt(l[2]) + '</span>' +
               '<span class="c-lock">' + LOCK_SVG + 'Locked</span></button>';

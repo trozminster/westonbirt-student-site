@@ -72,7 +72,9 @@ math{white-space:nowrap;-moz-text-size-adjust:none;-webkit-text-size-adjust:100%
 .sec{padding-top:56px}
 .sh{display:flex;align-items:baseline;flex-wrap:wrap;gap:14px;margin-bottom:14px}
 .sh .no{font-family:'Newsreader',serif;font-size:22px;color:#5B1A24}.sh h2{margin:0;font-size:28px;font-weight:800}
-.sh .sub{font-size:14px;color:#5E5750}.sh.light .no{color:#E9C9CD}.sh.light .sub{color:#E9C9CD}
+.sh .sub{font-size:14px;color:#5E5750}
+.sh .calcnote{margin-left:auto;align-self:center;font-size:12.5px;font-weight:700;line-height:1.3;text-align:center;color:#7A5410;background:#FDF3E3;border:1px solid #E5E0D7;border-radius:10px;padding:4px 12px}
+@media(max-width:640px){.sh .calcnote{margin-left:0}}.sh.light .no{color:#E9C9CD}.sh.light .sub{color:#E9C9CD}
 .lead{margin:0 0 20px;font-size:15px;color:#5E5750}
 .cardtop{display:flex;justify-content:space-between;align-items:center}.qn{font-weight:800;color:#5B1A24}
 .q{font-size:17px;line-height:1.5}
@@ -200,6 +202,9 @@ button.strongb[data-steps]{white-space:normal;max-width:100%;text-align:left}
 .today:hover{color:#FFF}.today .tk{font-size:12px;font-weight:800;letter-spacing:.12em;color:#DCA83C}
 .today .tid{font-size:14px;font-weight:700;color:#E9C9CD}
 .today .tt{font-family:'Newsreader',Georgia,serif;font-size:clamp(30px,5vw,42px);line-height:1.05;font-weight:600}
+.rvxsaid{margin:6px 0 10px;padding:8px 12px;border-radius:10px;background:#FBF1DC;color:#6B4A07;font-weight:700;font-size:14px}
+.rtlo .eb{margin-left:8px}
+.feat2 .today{flex:1 1 360px}.feat2 .today .tt{font-size:clamp(26px,3.4vw,36px)}.feat2 .catch{flex:1 1 100%}
 .today .go{margin-top:auto;align-self:flex-start;background:#FFF;color:#5B1A24;border-radius:999px;padding:12px 20px;font-weight:800;font-size:15px}
 .catch{flex:1 1 300px;min-width:0;background:#FFF;border-radius:22px;padding:22px 24px;display:flex;flex-direction:column;gap:6px}
 .catch .ck{font-size:12px;font-weight:800;letter-spacing:.1em;color:#5E5750;margin-bottom:6px}
