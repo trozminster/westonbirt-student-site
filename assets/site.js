@@ -2,6 +2,13 @@
 (function () {
   'use strict';
   var SALT = 'westonbirt-maths-student-site', HASH = '3ed45339cc92bfd6b343ede0e8bd6f4d6bd3da637f5380fafb8d9e7b7991a793', UNLOCK = 'wb-student-unlocked';
+  var OPEN_YK = ["y11fm"];      // Card VM (29.61): years whose every lesson is open, from pipeline/csv/site_open_classes.csv
+  function yearOpen(yk) { return OPEN_YK.indexOf(yk) >= 0; }
+  function pageOpen() {
+    var yk = document.body.getAttribute('data-yk') || (document.body.getAttribute('data-page') || '').split('/')[0];
+    if (!yk) { var ps = location.pathname.split('/'); yk = ps[ps.length - 2] || ''; }
+    return yearOpen(yk);
+  }
   function sget(k) { try { return window.sessionStorage.getItem(k); } catch (e) { return null; } }
   function sset(k, v) { try { if (v === null) window.sessionStorage.removeItem(k); else window.sessionStorage.setItem(k, v); } catch (e) {} }
   function lget(k) { try { return JSON.parse(window.localStorage.getItem(k) || 'null'); } catch (e) { return null; } }
@@ -169,7 +176,7 @@
   // ================= NO-DEVICE SHEET (Card RP, 29.43): the lesson's own lock =================
   if (kind === 'sheet') {
     var shd = document.body.getAttribute('data-date'), shm = document.getElementById('sheet'), shl = document.getElementById('lockscreen');
-    if (shm && shl && document.body.getAttribute('data-extra') !== '1' && (!shd || shd > todayISO()) && !unlocked()) {
+    if (shm && shl && document.body.getAttribute('data-extra') !== '1' && !pageOpen() && (!shd || shd > todayISO()) && !unlocked()) {
       shm.hidden = true; shl.hidden = false;
       lockScreen(shl, 'sheet', shd ? 'It opens on ' + esc(document.body.getAttribute('data-opens')) + ', the day you\'re taught the lesson.' : 'Its lesson hasn\'t got a date yet.');
     }
@@ -181,7 +188,7 @@
     var date = document.body.getAttribute('data-date'), today = todayISO();
     var lesson = document.getElementById('lesson'), lock = document.getElementById('lockscreen');
     var extra = document.body.getAttribute('data-extra') === '1';   // Card KQ: cut from the schedule, never locked
-    var future = !extra && (!date || date > today);
+    var future = !extra && !pageOpen() && (!date || date > today);
     if (future && !unlocked()) {
       lesson.hidden = true; lock.hidden = false;
       var yr = document.body.getAttribute('data-year');
@@ -299,7 +306,7 @@
   if (kind === 'revise') {
     var rdate = document.body.getAttribute('data-date'), rT = todayISO();
     var rmain = document.getElementById('revise'), rlock = document.getElementById('lockscreen');
-    var rfuture = !rdate || rdate > rT;
+    var rfuture = !pageOpen() && (!rdate || rdate > rT);
     if (rfuture && !unlocked()) {
       rmain.hidden = true; rlock.hidden = false;
       lockScreen(rlock, 'revision page', rdate ? 'It opens on ' + esc(document.body.getAttribute('data-opens')) + ', after the last lesson it covers.' : 'Its lessons haven’t all got dates yet.');
@@ -552,7 +559,7 @@
     var Y = JSON.parse(document.getElementById('yeardata').textContent), view = document.getElementById('yearview');
     var expanded = {};
     function render() {
-      var T = todayISO(), un = unlocked(), ls = lessonsOf(Y);
+      var T = todayISO(), un = unlocked(), yo = yearOpen(Y.key), ls = lessonsOf(Y);
       var tds = ls.filter(function (l) { return l.date === T; }), td = tds[0], past = byDate(ls.filter(function (l) { return l.date && l.date < T; }));
       var feature = td || past[past.length - 1] || null;
       var feats = tds.length ? tds : (feature ? [feature] : []);       // Card UJ (29.57): one red box for each lesson dated today
@@ -579,7 +586,7 @@
       // 12 and 13 chapters: "12.P1", "13.P1") is stacked -- the year small on top, the topic at full size, no dot.
       function badgeN(n) { n = String(n); var k = n.indexOf('.'); return k < 0 ? esc(n)
         : '<span class="bst"><span class="bk">' + esc(n.slice(0, k)) + '</span><span class="bn">' + esc(n.slice(k + 1)) + '</span></span>'; }
-      function rvOpen(d) { return un || (d && d <= T); }
+      function rvOpen(d) { return un || yo || (d && d <= T); }
       Y.topics.forEach(function (t, ti) {
         (Y.hts || []).forEach(function (ht) {          // Card MK: "Revise this half term" heads its half term's topics
           if (ht.t !== ti) return;
@@ -595,16 +602,16 @@
         var sub = t.lessons.length + (t.lessons.length === 1 ? ' lesson' : ' lessons') + ' \u00B7 ' + (allX ? 'Extra' : (allD ? 'done' : (allF ? 'starts ' + fmt(firstD) : 'in progress')));
         var nNot = t.lessons.filter(function (l) { return worstCore(rated[l[0]] || {}, xkeys(l[7])) === 'not'; }).length;   // Card MK
         if (nNot) sub += ' \u00B7 <span class="rtsum">' + nNot + ' Not yet</span>';
-        var badge = allX ? 'b-done' : (allF && !un ? 'b-future' : (allD ? 'b-done' : 'b-now'));
+        var badge = allX ? 'b-done' : (allF && !un && !yo ? 'b-future' : (allD ? 'b-done' : 'b-now'));
         h += '<div class="tp"><div class="tph"><button class="tprow" type="button" data-t="' + ti + '" aria-expanded="' + ex + '"><span translate="no" class="notranslate badge ' + badge + '">' + badgeN(t.n) + '</span>' +
-          '<span class="tpt"><span class="a' + (allF && !un && !allX ? ' mute' : '') + (t.ic ? ' hasic' : '') + '">' + (t.ic ? '<svg class="tic" viewBox="0 0 48 48" aria-hidden="true" focusable="false"><use href="#ic-' + esc(t.ic) + '"/></svg><span>' + esc(t.title) + '</span>' : esc(t.title)) + '</span><span class="b">' + sub + '</span></span>' +
+          '<span class="tpt"><span class="a' + (allF && !un && !yo && !allX ? ' mute' : '') + (t.ic ? ' hasic' : '') + '">' + (t.ic ? '<svg class="tic" viewBox="0 0 48 48" aria-hidden="true" focusable="false"><use href="#ic-' + esc(t.ic) + '"/></svg><span>' + esc(t.title) + '</span>' : esc(t.title)) + '</span><span class="b">' + sub + '</span></span>' +
           '<span class="pips">' + core.map(function (s) { return '<span class="pip ' + (s === 'done' ? 'done' : (s === 'today' ? 'now' : '')) + '"></span>'; }).join('') + '</span>' +
           '<span class="chev">' + (ex ? '\u2212' : '+') + '</span></button>' +
           (t.rv && rvOpen(t.rvd) ? '<a class="rvl" href="' + esc(t.rv) + '" aria-label="Revise topic ' + esc(t.n) + '">Revise</a>' : '') + '</div>';
         function rpip(lid, xs) { var w = worstCore(rated[lid] || {}, xkeys(xs)); return w ? '<span class="rtpip rt-' + w + '" role="img" aria-label="You said: ' + RATING_WORD[w] + '" title="You said: ' + RATING_WORD[w] + '"></span>' : ''; }
         if (ex) {
           h += '<div class="lsn">' + t.lessons.map(function (l, i) {
-            var s = states[i], open = s !== 'future' || un;
+            var s = states[i], open = s !== 'future' || un || yo;
             if (s === 'extra') return '<a class="lrow" href="' + esc(l[0]) + '.html"><span class="i"><span translate="no" class="notranslate">' + esc(l[0]) + '</span>' + '</span><span class="t">' + esc(l[1]) + '</span><span class="w">' + (l[5] ? '' : 'Extra') + '</span>' +
               '<span class="chip ' + ((l[5] || '').indexOf('Core') === 0 ? 'c-open' : 'c-extra') + '">' + esc(l[5] || 'Extra — not assessed') + '</span></a>';
             if (open) return '<a class="lrow" href="' + esc(l[0]) + '.html"><span class="i"><span translate="no" class="notranslate">' + esc(l[0]) + '</span>' + rpip(l[0], l[7]) + '</span><span class="t">' + esc(l[1]) + '</span><span class="w">' + fmt(l[2]) + (l[6] ? ' \u00B7 ' + esc(l[6]) : '') + '</span>' +
@@ -889,6 +896,17 @@
   function shuffle(a) { for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
   function best(v) { try { if (v === undefined) return parseInt(window.localStorage.getItem(KEY), 10); window.localStorage.setItem(KEY, String(v)); } catch (e) {} return NaN; }
   var deck = [], set = [], k = 0, score = 0, res = [];
+
+  // Card VQ (29.62): the questions this student has got wrong on this topic, by key; page memory when storage throws
+  var MKEY = 'wb-qr-miss-' + box.getAttribute('data-tid'), missMem = null, wrongs = [], rv = 0;
+  function missed() { if (missMem) return missMem; try { var v = JSON.parse(window.localStorage.getItem(MKEY) || '[]'); if (Array.isArray(v)) return v; } catch (e) {} return missMem = []; }
+  function missSave(a) { try { window.localStorage.setItem(MKEY, JSON.stringify(a)); missMem = null; } catch (e) { missMem = a; } }
+  var STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17l-5.6 3 1.1-6.3-4.6-4.4 6.3-.9z" fill="#DCA83C" stroke="#8A5B0E" stroke-width="1.2" stroke-linejoin="round"/></svg>';
+  function star() {
+    var s = '<span class="qrstarw"><span class="qrstar">' + STAR, n;
+    for (n = 0; n < 8; n++) { var a = n * Math.PI / 4 + 0.3; s += '<i style="--dx:' + (Math.cos(a) * 17).toFixed(1) + 'px;--dy:' + (Math.sin(a) * 17).toFixed(1) + 'px"></i>'; }
+    return s + '</span>Got it this time<span class="qrsr"> (you missed this one before)</span></span>';
+  }
   function pips(el) {
     el.style.setProperty('--qrn', N); el.innerHTML = '';
     for (var i = 0; i < N; i++) {
@@ -924,7 +942,7 @@
   function deal() {
     set = [];
     while (set.length < N) { if (!deck.length) deck = shuffle(all.map(function (_, i) { return i; })); var i = deck.pop(); if (set.indexOf(i) < 0) set.push(i); }
-    k = 0; score = 0; res = []; endEl.hidden = true; playEl.hidden = false; show();
+    k = 0; score = 0; res = []; wrongs = []; rv = 0; endEl.hidden = true; playEl.hidden = false; show();
   }
   function show() {
     var it = all[set[k]], order = it.s ? it.s.slice() : shuffle(it.o.map(function (_, i) { return i; }));   // 14.49
@@ -986,6 +1004,9 @@
     var it = all[set[k]], nc = it.c || 1, ok = oi < nc;
     if (ok) score++;
     res.push(ok);
+    var ms = missed(), mi = it.k ? ms.indexOf(it.k) : -1, fixed = ok && mi >= 0;   // Card VQ
+    if (!ok) { wrongs.push({ i: set[k], oi: oi }); if (it.k && mi < 0) { ms.push(it.k); missSave(ms); } }
+    else if (fixed) { ms.splice(mi, 1); missSave(ms); }
     Array.prototype.forEach.call(optsEl.querySelectorAll('.qro'), function (b) {
       var i = parseInt(b.getAttribute('data-i'), 10), st = i < nc ? 'right' : (i === oi ? 'wrong' : 'dim');
       b.disabled = true; b.setAttribute('aria-pressed', i === oi ? 'true' : 'false');
@@ -998,7 +1019,7 @@
             : nc > 1 ? 'Either <strong>' + it.o.slice(0, nc).join('</strong> or <strong>') + '</strong> is right.'
                      : 'The answer is <strong>' + it.o[0] + '</strong>.';
     fbEl.innerHTML = '<span class="qrfbi">' + (ok ? TICK : CROSS) + '</span>'
-      + (ok ? '<span class="qrfbh">Yes, well done!</span>' + (it.r[oi] ? '<span class="qrfbr">' + it.r[oi] + '</span>' : '')
+      + (ok ? '<span class="qrfbh">Yes, well done!' + (fixed ? star() : '') + '</span>' + (it.r[oi] ? '<span class="qrfbr">' + it.r[oi] + '</span>' : '')
             : '<span class="qrfbh">Why this is wrong</span><span class="qrfbr">' + it.r[oi] + '</span><span class="qrans">' + ans + '</span>');
     fbEl.hidden = false;
     q('.qrscore').textContent = score + ' right';
@@ -1021,7 +1042,42 @@
     pips(sumEl);
     q('.qrbig').textContent = 'You got ' + score + ' out of ' + N;
     q('.qrbest').textContent = isNaN(best()) ? '' : 'Your best on this topic: ' + b + ' out of ' + N;
-    if (kb) q('.qragain').focus({ preventScroll: true });
+    rv = 0; review(false);                                              // Card VQ
+    if (kb) { var fb_ = rvEl.querySelector('.qrrvx:not([disabled])'); (fb_ || q('.qragain')).focus({ preventScroll: true }); }
+  });
+
+  // Card VQ (29.62): the review step on the end card -- each wrong answer of the round, one at a time
+  var rvEl = document.createElement('div'); rvEl.className = 'qrrv'; endEl.insertBefore(rvEl, q('.qragain'));
+  function chosen(it, oi) {
+    if (it.p) return '<span class="qrrvimgs"><img src="' + it.p[oi] + '" alt="The picture you picked"></span>';
+    return it.o[oi];
+  }
+  function rights(it) {
+    var nc = it.c || 1, i, s = '';
+    if (it.p) { s = '<span class="qrrvimgs">'; for (i = 0; i < nc; i++) s += '<img src="' + it.p[i] + '" alt="The right picture">'; return s + '</span>'; }
+    return it.o.slice(0, nc).join(' <span class="qrrvk">or</span> ');
+  }
+  function review(kb) {
+    rvEl.innerHTML = '';
+    if (!wrongs.length) { rvEl.innerHTML = '<p class="qrrvnone">Nothing to review: every answer was right.</p>'; return; }
+    var w = wrongs[rv], it = all[w.i], M = wrongs.length;
+    var h = '<div class="qrrvh"><span class="qrrvt">Look again at the ones you missed</span><span class="qrrvn">' + (rv + 1) + ' of ' + M + '</span></div>'
+      + '<div class="qrrvc" tabindex="-1" role="group" aria-label="Missed question ' + (rv + 1) + ' of ' + M + '"><div class="qrstem">' + it.q + '</div>';
+    if (it.i) h += '<div class="qrfig"><div class="stack zoomable" tabindex="0" role="button" aria-label="Enlarge picture"><img src="' + it.i + '" alt="The picture for this question"'
+      + (it.wh ? ' width="' + it.wh[0] + '" height="' + it.wh[1] + '"' : '') + '></div></div>';
+    h += '<div class="qrrvrow no"><span class="qrrvk">You picked</span><span class="qrrvv">' + chosen(it, w.oi) + '</span></div>'
+      + '<div class="qrrvrow ok"><span class="qrrvk">' + ((it.c || 1) > 1 ? 'Right answers' : 'Right answer') + '</span><span class="qrrvv">' + rights(it) + '</span></div>'
+      + (it.r[w.oi] ? '<div class="qrrvrow why"><span class="qrrvk">Why yours is wrong</span><span class="qrrvv">' + it.r[w.oi] + '</span></div>' : '')
+      + '</div><div class="qrrvnav"><button type="button" class="rev qrrvb qrrvp"' + (rv ? '' : ' disabled') + '>Previous</button>'
+      + '<button type="button" class="rev qrrvb qrrvx"' + (rv + 1 < M ? '' : ' disabled') + '>Next</button></div>';
+    rvEl.innerHTML = h;
+    rvEl.querySelector('.qrrvp').addEventListener('click', function () { if (rv) { rv--; review(true); } });
+    rvEl.querySelector('.qrrvx').addEventListener('click', function () { if (rv + 1 < M) { rv++; review(true); } });
+    if (kb) { var b = rvEl.querySelector(rv + 1 < M ? '.qrrvx' : '.qrrvp'); if (b && !b.disabled) b.focus({ preventScroll: true }); else q('.qragain').focus({ preventScroll: true }); }
+  }
+  rvEl.addEventListener('keydown', function (e) {
+    if (e.key === 'ArrowRight' && rv + 1 < wrongs.length) { e.preventDefault(); rv++; review(true); }
+    else if (e.key === 'ArrowLeft' && rv > 0) { e.preventDefault(); rv--; review(true); }
   });
   q('.qragain').addEventListener('click', function () {
     var kb = document.activeElement === q('.qragain');
